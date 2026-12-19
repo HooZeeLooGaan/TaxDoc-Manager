@@ -1,12 +1,17 @@
-import './App.css'
-import ClientPage from './components/ClientsPage'
+import './App.css';
+import ClientPage from './components/ClientsPage';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+
+const queryClient = new QueryClient();
 
 function App() {
   return (
     <>
-      <ClientPage />
+      <QueryClientProvider client={queryClient}>
+        <ClientPage />
+      </QueryClientProvider>
     </>
-  )
+  );
 }
 
-export default App
+export default App;

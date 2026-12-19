@@ -9,6 +9,11 @@ export default defineConfig({
     host: '0.0.0.0',
     port: 3000,
     proxy: {
+      '/api/uploads': {
+        target: process.env.TAX_DOC_API_ENDPOINT || 'http://web:8000',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/api\/uploads/, '/uploads'),
+      },
       '/api':{
         target: process.env.TAX_DOC_API_ENDPOINT || 'http://web:8000',
         changeOrigin: true

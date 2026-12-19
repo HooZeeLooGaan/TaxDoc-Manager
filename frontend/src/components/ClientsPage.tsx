@@ -15,7 +15,7 @@ export default function ClientsPage() {
     type: 'DEFAULT',
   });
   const [clients, setClients] = useState<ClientResponse[]>([]);
-  const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
+  // const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -60,14 +60,14 @@ export default function ClientsPage() {
     setClients((prevClients) => [
       ...prevClients.filter((client) => client.id !== deletedId),
     ]);
-
+    setActiveView({ type: 'DEFAULT' });
     // Reset right workspace if deleted client was currently open
-    if (
-      activeView.type === 'CLIENT_DETAILS' &&
-      activeView.client.id === deletedId
-    ) {
-      setActiveView({ type: 'DEFAULT' });
-    }
+    // if (
+    //   activeView.type === 'CLIENT_DETAILS' &&
+    //   activeView.client.id === deletedId
+    // ) {
+    //   setActiveView({ type: 'DEFAULT' });
+    // }
   };
 
   return (

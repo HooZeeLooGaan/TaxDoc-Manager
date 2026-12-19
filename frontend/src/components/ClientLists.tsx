@@ -24,9 +24,11 @@ export function ClientsList({
 
   const handleClientDelete = async (e: React.MouseEvent, clientId: string) => {
     e.preventDefault();
+    e.stopPropagation();
+
     const isConfirm = await confirm({
       title: 'Delete Client',
-      message: 'Are you sure you want to delete this client record?',
+      message: 'Are you sure you want to delete this client?',
       confirmLabel: 'Delete',
       cancelLabel: 'Cancel',
       isDanger: true,
@@ -36,11 +38,15 @@ export function ClientsList({
       return;
     }
 
+    setDeletingId(clientId);
     try {
       await deleteClient(clientId);
       console.log('Client deleted successfully');
-    } catch (err: any) {
+      await onClientDeleted?.(clientId);
+    } catch (error: any) {
       console.error('Failed to delete client:', error);
+    } finally{
+      setDeletingId(null);
     }
   };
 
@@ -126,7 +132,6 @@ export function ClientsList({
                       title="Delete Client"
                       className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 opacity-0 group-hover:opacity-100 transition-all cursor-pointer disabled:opacity-50"
                     >
-                      {ConfirmationDialog}
                       {isDeleting ? (
                         <span className="text-[10px] font-medium text-rose-500">
                           ...
@@ -154,6 +159,8 @@ export function ClientsList({
           )}
         </div>
       )}
+      {/* Render ONCE here, outside .map() and outside any <button> */}
+      {ConfirmationDialog}
     </>
   );
 }

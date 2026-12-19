@@ -8,6 +8,7 @@ import {
   type RequirementRequest,
   type RequirementUpdateRequest,
   RequirementStatus,
+  type RequirementResponse,
 } from '../services/requirement';
 import {
   getClientDocuments,
@@ -83,7 +84,7 @@ export default function ClientRequirements({
         ]);
 
         if (mounted) {
-          setRequirements(requirementResponse);
+          handleSetPendingRequirements(requirementResponse);
           setDocuments(documentResponse);
         }
       } catch (err: any) {
@@ -112,6 +113,14 @@ export default function ClientRequirements({
       setActiveReqForUpload(null);
     }
     fileInputRef.current?.click();
+  };
+
+  const handleSetPendingRequirements = (requirementResponse: any) => {
+    const requirements = requirementResponse.filter(
+      (req: (typeof requirementResponse)[number]) =>
+        req.status === RequirementStatus.PENDING
+    );
+    setRequirements(requirements);
   };
 
   const handleWaiveItem = async (reqId: string) => {
@@ -212,9 +221,7 @@ export default function ClientRequirements({
     try {
       // Call backend endpoint to rederive requirements for this client
       const updatedRequirements = await rederiveClientRequirements(client.id);
-
-      // Update local state with the refreshed requirements list
-      setRequirements(updatedRequirements);
+      handleSetPendingRequirements(updatedRequirements);
     } catch (err: any) {
       console.error('Failed to rederive requirements:', err);
       alert(
@@ -258,38 +265,35 @@ export default function ClientRequirements({
   const fulfilledReqs = requirements.filter((r) => r.status === 'OK').length;
   const progressPercent =
     totalReqs > 0 ? Math.round((fulfilledReqs / totalReqs) * 100) : 0;
+    
+  const hasPicture = Boolean(client.picture_path);
+  const clampedProgress = Math.max(0, Math.min(100, Number(progressPercent) || 0));
 
   if (selectedDocId) {
-    return (
-      <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 shadow-sm h-full flex flex-col space-y-3">
-        {/* Header Container */}
-        <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-          <div className="flex flex-col">
-            <span className="font-bold text-slate-900 text-sm tracking-tight">
-              Preview Window
-            </span>
-          </div>
+  return (
+    <aside className="relative w-full md:min-w-[720px] max-w-full h-9/10 flex-1 flex flex-col bg-slate-50 border-l border-slate-300 font-sans text-xs text-slate-800 overflow-hidden shadow-2xl">
+      <header className="shrink-0 flex items-center justify-between px-4 py-3 bg-slate-100 border-b border-slate-300 min-w-0">
+        <span className="font-bold text-slate-900 text-sm tracking-tight truncate">
+          Preview Window
+        </span>
+        <button
+          onClick={() => setSelectedDocId(null)}
+          className="shrink-0 p-1 text-slate-500 hover:text-slate-800 rounded-md hover:bg-slate-200 transition-colors cursor-pointer text-sm leading-none flex items-center justify-center w-7 h-7"
+          title="Close Panel"
+        >
+          ✕
+        </button>
+      </header>
 
-          {/* Close button pushed to far right */}
-          <button
-            onClick={() => setSelectedDocId(null)}
-            className="p-1 text-slate-400 hover:text-slate-700 rounded-md hover:bg-slate-200 transition-colors cursor-pointer text-sm leading-none flex items-center justify-center w-7 h-7"
-            title="Close Panel"
-          >
-            ✕
-          </button>
-        </div>
-
-        {/* Document Preview taking up remaining space */}
-        <div className="flex-1 w-full overflow-hidden">
-          <DocumentPreview
-            fileId={selectedDocId}
-            onClose={() => setSelectedDocId(null)}
-          />
-        </div>
+      <div className="flex-1 min-h-0 min-w-0 w-full p-3 overflow-hidden flex flex-col">
+        <DocumentPreview
+          documentId={selectedDocId}
+          onClose={() => setSelectedDocId(null)}
+        />
       </div>
-    );
-  }
+    </aside>
+  );
+}
 
   return (
     <>
@@ -331,7 +335,22 @@ export default function ClientRequirements({
 
           {/* CLIENT HEADER */}
           <header className="p-4 bg-slate-100 border-b border-slate-300 flex items-center justify-between gap-4">
-            <div className="flex items-center gap-4 flex-wrap">
+            <div
+              className={`flex items-center gap-4 flex-wrap w-full h-22 overflow-hidden rounded-lg border border-slate-200 pr-3 ${
+                hasPicture ? 'pl-0' : 'pl-3'
+              }`}
+              style={{
+                background: `linear-gradient(90deg, rgba(255, 237, 213, 0.85) 0%, rgba(220, 252, 231, 0.85) ${clampedProgress}%, rgba(248, 250, 252, 0.95) ${clampedProgress}%, rgba(248, 250, 252, 0.95) 100%)`,
+              }}
+            >
+              {client.picture_path && (
+                <img
+                  src={`/api/uploads/${encodeURIComponent(client.picture_path)}`}
+                  alt={client.primary_name || 'Client profile'}
+                  className="w-14 h-full rounded-none object-cover shrink-0 border border-slate-200 bg-slate-100"
+                />
+              )}
+
               {/* Client and Spouse names stacked on separate lines */}
               <div className="flex flex-col">
                 <span className="font-bold text-slate-900 text-sm leading-tight">
@@ -342,28 +361,21 @@ export default function ClientRequirements({
                     Spouse: {client.spouse_name}
                   </span>
                 )}
+                <span className="font-medium text-slate-700 text-xs leading-tight">
+                  email: email@email.com
+                </span>
               </div>
 
+            
               {/* Tax Year Badge */}
-              <span className="bg-slate-200 text-slate-700 px-2 py-0.5 rounded font-semibold text-[11px] border border-slate-300">
+              {/* <span className="bg-white/80 text-slate-700 px-2 py-0.5 rounded font-semibold text-[11px] border border-slate-300">
                 TY {client.tax_year || '2025'}
-              </span>
+              </span> */}
 
-              {/* Progress Bar Widget */}
-              <div className="flex items-center gap-2 bg-white px-2.5 py-1 rounded border border-slate-300">
-                <span className="font-semibold text-slate-600">
-                  Overall Intake Progress:
-                </span>
-                <div className="w-24 bg-slate-200 h-2.5 rounded-full overflow-hidden border border-slate-300">
-                  <div
-                    className="bg-emerald-600 h-full"
-                    style={{ width: `${progressPercent}%` }}
-                  />
-                </div>
-                <span className="font-bold text-slate-800">
-                  [{progressPercent}%] ({fulfilledReqs}/{totalReqs})
-                </span>
-              </div>
+              {/* Compact Progress Readout */}
+              <span className="ml-auto text-xs font-bold text-slate-800 bg-white/80 px-2 py-0.5 rounded border border-slate-200">
+                {clampedProgress}% ({fulfilledReqs}/{totalReqs})
+              </span>
             </div>
 
             {onClose && (
@@ -380,8 +392,8 @@ export default function ClientRequirements({
           <div className="flex-1 overflow-y-auto p-4 space-y-6 bg-slate-50">
             {/* ⚠️ ATTENTION REQUIRED */}
             {documents.length > 0 && (
-              <section className="border border-amber-300 bg-amber-50/60 rounded-md p-3 space-y-3">
-                <div className="font-bold text-amber-900 text-xs flex items-center gap-1.5">
+              <section className="border border-amber-200 bg-amber-50/60 rounded-md p-3 space-y-3">
+                <div className="font-bold text-amber-600 text-xs flex items-center gap-1.5">
                   <span>⚠️ ATTENTION REQUIRED</span>
                   <span>({documents.length} files pending manual review)</span>
                 </div>
@@ -389,14 +401,14 @@ export default function ClientRequirements({
                 {documents.map((file) => (
                   <div
                     key={file.id}
-                    className="bg-white border border-amber-200 hover:border-amber-300 rounded-md p-2.5 flex items-center justify-between gap-3 text-xs shadow-2xs transition-colors"
+                    className="bg-white border border-amber-200 hover:border-amber-100 rounded-md p-2.5 flex items-center justify-between gap-3 text-xs shadow-2xs transition-colors"
                   >
                     {/* Left: File Name with inline preview trigger */}
                     <div className="flex items-center gap-2 min-w-0">
                       <button
-                        onClick={() => handleDocumentPreview(file.file_id)}
+                        onClick={() => handleDocumentPreview(file.id)}
                         className="flex items-center gap-1.5 font-mono font-semibold text-slate-800 hover:text-indigo-600 truncate text-left group"
-                        title="Click to view thumbnail"
+                        title="Preview"
                       >
                         <span className="truncate underline-offset-2 group-hover:underline">
                           {file.file_name}

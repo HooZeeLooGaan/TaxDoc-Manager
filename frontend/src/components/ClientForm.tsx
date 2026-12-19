@@ -1,6 +1,7 @@
 import { useState, type SubmitEvent } from 'react';
 import {
   createClient,
+  uploadClientPicture,
   type ClientRequest,
   type ClientResponse,
 } from '../services/client';
@@ -17,12 +18,34 @@ export default function ClientForm({
 }: createClientFormProps) {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
+  const [picture, setPicture] = useState<File | null>(null);
 
   const [formData, setFormData] = useState<ClientRequest>({
     primary_name: '',
     spouse_name: '',
     tax_year: '',
+    email: ''
   });
+
+  /* ---------- Avatar ---------- */
+  const handleImageFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0] ?? null;
+
+    if (!file) {
+      setPicture(null);
+      setError(null);
+      return;
+    }
+
+    if (!file.type.startsWith('image/')) {
+      setError('Please select a valid image file.');
+      event.target.value = '';
+      return;
+    }
+
+    setError(null);
+    setPicture(file);
+  };
 
   const handleSubmit = async (e: SubmitEvent) => {
     e.preventDefault();
@@ -35,10 +58,14 @@ export default function ClientForm({
     try {
       const client = await createClient(formData);
       await rederiveClientRequirements(client.id);
+      if (picture){
+        client.picture_path = await uploadClientPicture(client.id, picture)
+      }
       setFormData({
         primary_name: '',
         spouse_name: '',
         tax_year: '',
+        email: ''
       });
       setLoading(false);
       if (onSuccess) {
@@ -87,6 +114,23 @@ export default function ClientForm({
           />
         </div>
 
+        {/* Email */}
+        <div>
+          <label className="block text-xs font-semibold text-slate-700 mb-1">
+            Email <span className="text-rose-500">*</span>
+          </label>
+          <input
+            type="email"
+            required
+            placeholder="Enter email address"
+            value={formData.email}
+            onChange={(e) =>
+              setFormData({ ...formData, email: e.target.value })
+            }
+            className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition"
+          />
+        </div>
+
         {/* Spouse Name */}
         <div>
           <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -115,6 +159,19 @@ export default function ClientForm({
             onChange={(e) =>
               setFormData({ ...formData, tax_year: e.target.value })
             }
+            className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition"
+          />
+        </div>
+
+        {/* Mugshot */}
+        <div className="flex items-center gap-2">
+          <label className="block text-xs font-semibold text-slate-700 mb-1">
+            Picture
+          </label>
+          <input
+            type="file"
+            accept="image/*"
+            onChange={handleImageFileChange}
             className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition"
           />
         </div>
