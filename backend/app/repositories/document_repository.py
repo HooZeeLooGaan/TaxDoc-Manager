@@ -12,7 +12,7 @@ class DocumentRepository:
         self.db = db
 
     # Get document record with its ID
-    async def get_docuement_by_id(self, document_id: UUID) -> Optional[TaxDocument]:
+    async def get_docuement_by_id(self, document_id: str) -> Optional[TaxDocument]:
         return await self.db.get(TaxDocument, document_id)
 
     # Get all the document records for a client with client ID
@@ -29,6 +29,7 @@ class DocumentRepository:
         await self.db.commit()
         return document
 
+    # Update the existing document record
     async def update_document(self, document: TaxDocument) -> TaxDocument:
         self.db.add(document)
         await self.db.commit()

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, status, Depends
+from fastapi import APIRouter, status, Depends, UploadFile
 from uuid import UUID
 
 from app.services.client_service import ClientService
@@ -39,6 +39,19 @@ async def create_client(request: ClientRequest, service: ClientService = Depends
     - **Raises 400/409**: If payload validation fails or client record already exists.
     """
     return await service.create_client(request)
+
+# Controller to upload a client's picture
+@router.post("/{client_id}/picture", status_code=status.HTTP_201_CREATED, summary="Upload a client's profile picture")
+async def upload_client_picture(client_id: UUID, picture: UploadFile, service: ClientService = Depends(get_client_service)) -> str:
+    """
+        Upload the image file provided and update the client record with its stored path.
+    
+        - **client_id**: Unique UUID of the client.
+        - **picture**: Image file.
+        - **Returns**: No content on successful deletion (HTTP 204).
+        - **Raises 404**: If the target client ID is not found.
+        """
+    return await service.save_client_picture(client_id, picture)
 
 # Controller endpoint to delete a client
 @router.delete("/{client_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Delete a client")

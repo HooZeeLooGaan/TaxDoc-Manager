@@ -28,6 +28,13 @@ class ClientRepository:
         await self.db.refresh(client)
         return client
 
+    # Update the existing client record
+    async def update_client(self, client: Client) -> Client:
+        self.db.add(client)
+        await self.db.commit()
+        await self.db.refresh(client)
+        return client        
+
     # Delete database client entry matching client id
     async def delete_client(self, client: Client) -> bool:
         await self.db.delete(client)

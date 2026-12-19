@@ -22,12 +22,18 @@ ENV/
 *.db
 *.sqlite3
 pgdata/
+uploads/
+migrations/
 
 # IDE & OS
 .vscode/
 .idea/
 .DS_Store
+.*.txt
 
 # Logs & Temp
 *.log
 tmp/
+
+# React
+node_modules

@@ -23,14 +23,19 @@ services:
       - "8000:8000"
       - "5678:5678"
     environment:
-      - PYTHONPATH=/app      
+      - PYTHONPATH=/app  
+      - REDIS_BASE_URL=redis
+      - REDIS_PORT=6379
+      - UPLOAD_ROOT=/app/app/uploads
     volumes:
       - "./backend:/app"
+      - "./backend:/app/uploads"
       - "./.creds/service-account-key.json:/app/creds/service-account-key.json:ro"
     env_file:
       - .env
     depends_on:
       - db
+      - redis
 
   ui:
     build:
@@ -50,6 +55,13 @@ services:
       - /app/node_modules
     depends_on:
       - web    
+
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    restart: always
+    ports:
+    - "6379:6379"
     
 volumes:
   postgres_data:

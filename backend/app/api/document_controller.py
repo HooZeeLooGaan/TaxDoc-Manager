@@ -25,7 +25,7 @@ document_router = APIRouter(prefix="/documents", tags=["Documents"])
 
 # fetch and download document content using document ID
 @document_router.get("/{document_id}/download", status_code=status.HTTP_200_OK, summary="Retrieve document byte content")
-async def get_document_bytes(document_id: UUID, service: DocumentService = Depends(get_document_service)):
+async def get_document_bytes(document_id: str, service: DocumentService = Depends(get_document_service)):
     """
         ### Fetch Raw Document File Content 📥
         Streams the raw binary file (PDF, PNG, JPEG) of the ingested document directly from local/cloud storage or Google Drive cache.
@@ -39,6 +39,7 @@ async def get_document_bytes(document_id: UUID, service: DocumentService = Depen
     return Response(
         content=file_bytes,
         media_type="application/pdf",
+        headers={"Content-Disposition": 'inline; filename="document.pdf"'},
     )
 
 # fetch all document metadata from file store using document ID
@@ -53,7 +54,7 @@ async def get_document_url(document_id: str, service: DocumentService = Depends(
 
 # Delete document matching document ID
 @document_router.delete("/{document_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Delete a document")
-async def delete_document(document_id: UUID, service: DocumentService = Depends(get_document_service)) -> None:
+async def delete_document(document_id: str, service: DocumentService = Depends(get_document_service)) -> None:
     """
         ### Delete a document
         Deletes a docuemnt record from the database and also removes it form the file store

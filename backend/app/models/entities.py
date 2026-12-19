@@ -1,9 +1,9 @@
 from uuid import UUID, uuid4
 from typing import Optional, Dict, Any
-from datetime import datetime
+from datetime import datetime, timezone
 from enum import Enum
 from sqlmodel import Field, SQLModel
-from sqlalchemy import Column, ForeignKey, Enum as SQLEnum
+from sqlalchemy import Column, ForeignKey, Enum as SQLEnum, DateTime
 from sqlalchemy.dialects.postgresql import JSONB, UUID as PG_UUID
 
 # ---------- Enums ----------
@@ -41,6 +41,7 @@ class clients(SQLModel, table=True):
     spouse_name: Optional[str] = Field(default=None, max_length=100)
     tax_year: int = Field(nullable=False, index=True)
     created_at: datetime = Field(default_factory=datetime.utcnow, nullable=False)
+    picture_path: str | None = Field(default=None, max_length=255)
 
 
 class requirements(SQLModel, table=True):
@@ -155,4 +156,12 @@ class ingested_documents(SQLModel, table=True):
 
     # Audit Timestamps & Tracking
     uploaded_at: datetime = Field(default_factory=datetime.utcnow, nullable=False)
+    updated_at: datetime = Field(default_factory=datetime.utcnow, nullable=False)
+
+class google_tokens(SQLModel, table=True):
+    id: int = Field(default=1, primary_key=True)
+    access_token: str = Field(nullable=False)
+    refresh_token: Optional[str] = Field(default=None)
+    scope: Optional[str] = Field(default=None)
+    expires_at: Optional[datetime] = Field(default_factory=datetime.utcnow, nullable=False)
     updated_at: datetime = Field(default_factory=datetime.utcnow, nullable=False)

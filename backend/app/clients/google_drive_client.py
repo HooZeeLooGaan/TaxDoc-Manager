@@ -1,32 +1,39 @@
 import httpx
+import logging
 from typing import Dict, Any, Optional
+
+from app.exceptions.google_auth_exception import GoogleReauthRequiredError
+from app.constants.urls import GoogleClientURLs
 
 # ---------- Google Drive Client ----------
 # Client service that interfaces with Google drive APIs
 class GoogleDriveClient():
-    def __init__(self, root_folder: str, client_id: str, client_secret: str, refresh_token: str, base_url: str = "https://www.googleapis.com", upload_url: str = "https://www.googleapis.com/upload/drive/v3") -> None:
+    def __init__(self, root_folder: str, client_id: str, client_secret: str, refresh_token: str, redirect_url: str, base_url: str = "https://www.googleapis.com", upload_url: str = "https://www.googleapis.com/upload/drive/v3") -> None:
         self.root_folder = root_folder
         self.client_id = client_id
         self.client_secret = client_secret
         self.refresh_token = refresh_token
         self.base_url = base_url
         self.upload_url = upload_url
+        self.redirect_url = redirect_url
 
-        self._access_token: Optional[str] = None
-        self._token_url = "https://oauth2.googleapis.com/token"
+        self._token_url = GoogleClientURLs.TOKEN_URL
+        self.auth_url = GoogleClientURLs.AUTHORISE_URL
+        self.scope = GoogleClientURLs.SCOPE
+        self.logger = logging.getLogger(__name__)
 
     # Get file's metadata
-    async def get_file_metadata(self, file_id:str) -> Dict[str, Any]:    
+    async def get_file_metadata(self, file_id:str, access_token: str) -> Dict[str, Any]:    
         url=f"{self.base_url}/drive/v3/files/{file_id}"
         params={"fields": "id, name, mimeType, size, createdTime, md5Checksum, webViewLink"}
-        response = await self._send_http_request('GET', url, params=params)
+        response = await self._send_http_request('GET', url, access_token, params=params)
         return response.json()
 
     # Read file bytes
-    async def get_file_content(self, file_id:str) -> bytes:
+    async def get_file_content(self, file_id:str, access_token: str) -> bytes:
         url=f"{self.base_url}/drive/v3/files/{file_id}"
         params={"alt":"media"}
-        response = await self._send_http_request("GET", url, params=params)
+        response = await self._send_http_request("GET", url, access_token, params=params)
         return response.content
 
     # Get folder id using folder_name if it exists or create a new one
@@ -109,7 +116,7 @@ class GoogleDriveClient():
 
     # Private methods
     # Get google drive access token when expired using its refresh token and client credentials
-    async def _get_access_token(self) -> Optional[str]:
+    async def refresh_access_token(self) -> Optional[str]:
         payload = {
             "client_id": self.client_id,
             "client_secret": self.client_secret,
@@ -117,27 +124,64 @@ class GoogleDriveClient():
             "grant_type": "refresh_token",
         }
 
-        async with httpx.AsyncClient() as client:
-            res = await client.post(self._token_url, data=payload)
-            res.raise_for_status()
+        try:
+            async with httpx.AsyncClient() as client:
+                res = await client.post(self._token_url, data=payload)
+
+            if res.is_error:
+                self.logger.error(
+                    "Google OAuth token refresh failed (%s): %s",
+                    res.status_code,
+                    res.text,
+                )
+                if res.status_code in (400, 401):
+                    raise GoogleReauthRequiredError()
+                res.raise_for_status()
+
             data = res.json()
             self._access_token = data["access_token"]
             return self._access_token
+        except httpx.RequestError as exc:
+            self.logger.error("Network error while refreshing Google OAuth token: %s", exc)
+            raise
+
+    async def get_token(self, code: str) -> dict:
+        payload = {
+            "code": code,
+            "client_id": self.client_id,
+            "client_secret": self.client_secret,
+            "redirect_uri": self.redirect_url,  # http://localhost:8000/api/v1/auth/google/callback
+            "grant_type": "authorization_code",
+        }
+
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            response = await client.post(self._token_url, data=payload)
+            response.raise_for_status()
+            return response.json()
+
+    async def authorize(self) -> str:
+        # auth_url = f"https://accounts.google.com/o/oauth2/v2/auth?client_id={self.client_id}&redirect_uri={self.redirect_url}&response_type=code&scope={self.scope}&access_type=offline&prompt=consent"
+        base_url = self.auth_url
+        access_type = "offline"
+        response_type = "code"
+        prompt = "consent"
+        return f"{base_url}?client_id={self.client_id}&redirect_uri={self.redirect_url}&response_type={response_type}&scope={self.scope}&access_type={access_type}&prompt={prompt}"
+        
 
     # HTTP helper method to frame http requests and make http calls
-    async def _send_http_request(self, method: str, url: str, **kwargs) -> httpx.Response:
-        if not self._access_token:
-            await self._get_access_token()
+    async def _send_http_request(self, method: str, url: str, access_token: str = "", **kwargs) -> httpx.Response:
+        # if not access_token:
+        #     await self.refresh_access_token()
 
         headers = kwargs.pop("headers", {})
-        headers["Authorization"] = f"Bearer {self._access_token}"
+        headers["Authorization"] = f"Bearer {access_token}"
 
         async with httpx.AsyncClient() as client:
             res = await client.request(method, url, headers=headers, **kwargs)
 
             # If token expired, refresh and retry once
             if res.status_code == 401:
-                await self._get_access_token()
+                await self.refresh_access_token()
                 headers["Authorization"] = f"Bearer {self._access_token}"
                 res = await client.request(
                     method, url, headers=headers, **kwargs
